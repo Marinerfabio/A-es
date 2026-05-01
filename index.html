@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>StockVision Pro | Vacas Leiteiras</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(180deg, #0f172a, #1e293b);
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Arial', sans-serif;
+            color: #f1f5f9;
+            padding: 24px 16px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 1.75rem;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+            transition: all 0.2s ease;
+        }
+
+        .glass-conservador {
+            border: 1px solid rgba(34, 197, 94, 0.3);
+            box-shadow: 0 0 12px rgba(34, 197, 94, 0.1);
+        }
+
+        .card-padding { padding: 1.25rem; }
+
+        .header {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #c084fc, #60a5fa);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .cow-badge {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: #fff;
+            border-radius: 40px;
+            padding: 4px 12px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(0,0,0,0.3);
+            padding: 6px 14px;
+            border-radius: 40px;
+        }
+
+        .toggle-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #94a3b8;
+        }
+
+        .toggle-label.active { color: #22c55e; }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 52px;
+            height: 26px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #334155;
+            transition: 0.3s;
+            border-radius: 34px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: #f59e0b;
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+
+        select {
+            background: rgba(255, 255, 255, 0.9);
+            border: none;
+            padding: 12px 16px;
+            border-radius: 1.2rem;
+            font-weight: 500;
+            color: #0f172a;
+            outline: none;
+            font-size: 0.9rem;
+            cursor: pointer;
+            flex: 1;
+        }
+
+        button {
+            background: linear-gradient(95deg, #f59e0b, #d97706);
+            color: white;
+            border: none;
+            font-weight: bold;
+            padding: 0 20px;
+            border-radius: 1.5rem;
+            cursor: pointer;
+            font-size: 0.95rem;
+            transition: 0.2s;
+        }
+
+        button:hover {
+            background: linear-gradient(95deg, #d97706, #b45309);
+            transform: scale(1.02);
+        }
+
+        .signal-buy { color: #22c55e; text-shadow: 0 0 4px #22c55e40; }
+        .signal-sell { color: #ef4444; text-shadow: 0 0 4px #ef444440; }
+        .signal-hold { color: #facc15; text-shadow: 0 0 4px #facc1540; }
+
+        .grid-2col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .grid-indicators {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .indicator-card {
+            background: rgba(0,0,0,0.2);
+            border-radius: 1rem;
+            padding: 10px;
+            text-align: center;
+        }
+
+        .indicator-label {
+            font-size: 0.7rem;
+            color: #94a3b8;
+            margin-bottom: 4px;
+        }
+
+        .indicator-value {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .indicator-interpret {
+            font-size: 0.65rem;
+            color: #64748b;
+            margin-top: 4px;
+        }
+
+        .trend-up { color: #22c55e; }
+        .trend-down { color: #ef4444; }
+        .trend-neutral { color: #facc15; }
+        .risk-baixo { color: #22c55e; }
+        .risk-medio { color: #facc15; }
+        .risk-alto { color: #ef4444; }
+
+        .conservador-notice {
+            background: rgba(245, 158, 11, 0.15);
+            border-radius: 12px;
+            padding: 8px 12px;
+            font-size: 0.7rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid rgba(245, 158, 11, 0.3);
+        }
+
+        .indicators-row {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding: 8px 0;
+        }
+        .indicators-row:last-child { border: none; }
+
+        canvas { max-height: 180px; width: 100%; }
+
+        .text-sm { font-size: 0.8rem; }
+        .text-slate { color: #94a3b8; }
+        .text-emerald { color: #22c55e; }
+        .text-amber { color: #f59e0b; }
+        .text-2xl { font-size: 1.6rem; font-weight: 700; }
+        .font-bold { font-weight: 700; }
+        .mt-2 { margin-top: 8px; }
+        .mb-2 { margin-bottom: 8px; }
+        .space-y-2 > * + * { margin-top: 8px; }
+
+        footer {
+            text-align: center;
+            font-size: 0.7rem;
+            opacity: 0.6;
+            margin-top: 10px;
+        }
+
+        .cow-card {
+            background: linear-gradient(135deg, rgba(245,158,11,0.12), rgba(245,158,11,0.03));
+            border: 1px solid rgba(245,158,11,0.3);
+        }
+
+        .dividend-highlight {
+            background: rgba(245,158,11,0.2);
+            border-radius: 20px;
+            padding: 2px 8px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            color: #f59e0b;
+        }
+
+        .monthly-income {
+            background: rgba(34,197,94,0.1);
+            border-radius: 12px;
+            padding: 12px;
+            margin-top: 12px;
+            text-align: center;
+        }
+
+        .simulator-input {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(245,158,11,0.3);
+            border-radius: 12px;
+            padding: 8px 12px;
+            width: 100%;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🐄 StockVision Pro</h1>
+        <div class="cow-badge">
+            🥛 Vacas Leiteiras
+        </div>
+    </div>
+    <p class="text-sm text-slate" style="margin-top:-8px">🎯 Ações que pagam dividendos consistentes · Foco em renda passiva</p>
+
+    <section class="glass card-padding" id="mainCard">
+        <label class="block text-sm mb-2 font-semibold">🐄 Selecione uma Vaca Leiteira</label>
+        <div class="flex gap-2">
+            <select id="stockSymbol" class="flex-1"></select>
+            <button onclick="analyzeStock()">⚡ Analisar</button>
+        </div>
+        <div id="vacaNotice" class="conservador-notice mt-2">
+            <span>🐄</span> <span>Modo "Vacas Leiteiras" ativo · empresas com DY > 6% e pagamentos regulares</span>
+        </div>
+    </section>
+
+    <div class="grid-2col">
+        <div class="glass card-padding">
+            <p class="text-sm text-slate">💰 Preço Atual</p>
+            <h2 id="currentPrice" class="text-2xl font-bold">R$ --</h2>
+        </div>
+        <div class="glass card-padding">
+            <p class="text-sm text-slate">📈 Potencial de Valorização</p>
+            <h2 id="upProbability" class="text-2xl font-bold">--%</h2>
+        </div>
+    </div>
+
+    <!-- CARD EXCLUSIVO DE VACA LEITEIRA (RENDA PASSIVA) -->
+    <section class="glass cow-card card-padding">
+        <h3 class="font-bold mb-2">🐄 Informações da Vaca Leiteira</h3>
+        <div class="grid-2col" style="margin-bottom: 16px;">
+            <div>
+                <p class="text-sm text-slate">🥛 Dividend Yield</p>
+                <p id="dividendYield" class="text-2xl text-amber font-bold">--%</p>
+            </div>
+            <div>
+                <p class="text-sm text-slate">📅 Pagamentos/Ano</p>
+                <p id="payoutPerYear" class="text-2xl font-bold">--x</p>
+            </div>
+        </div>
+        
+        <!-- Simulador de Renda Mensal -->
+        <div class="monthly-income">
+            <p class="text-sm text-slate mb-2">💵 Quanto renderia por MÊS?</p>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <input type="number" id="investAmount" placeholder="Valor investido (R$)" class="simulator-input" style="flex: 2;" value="50000">
+                <button onclick="simulateMonthlyIncome()" style="background: #f59e0b; padding: 8px 16px;">Calcular</button>
+            </div>
+            <div id="monthlyResult" class="mt-2" style="font-size: 0.9rem;">
+                🥛 <strong id="monthlyIncome">R$ --</strong> por mês em dividendos
+            </div>
+            <div id="yearlyResult" class="text-xs text-slate mt-1">
+                ou <span id="yearlyIncome">--</span> por ano
+            </div>
+        </div>
+        
+        <!-- histórico de pagamentos -->
+        <div class="mt-2" style="font-size: 0.7rem; color: #64748b; display: flex; justify-content: space-between; flex-wrap: wrap;">
+            <span>📅 Últimos pagamentos:</span>
+            <span id="paymentHistory">--</span>
+        </div>
+        <div class="mt-1" style="font-size: 0.7rem; color: #f59e0b;">
+            <span>🏆 Classificação: </span><span id="cowRank" class="font-bold">Estrela do Leite</span>
+        </div>
+    </section>
+
+    <section class="glass card-padding">
+        <h3 class="font-bold mb-2">🧠 Sinal Inteligente</h3>
+        <div id="signal" class="text-3xl font-bold" style="min-height: 58px;">Aguardando análise...</div>
+        <p id="recommendation" class="text-sm text-slate mt-2"></p>
+    </section>
+
+    <section class="glass card-padding">
+        <h3 class="font-bold mb-3">📉 Gráfico de Preços</h3>
+        <canvas id="stockChart" width="400" height="160"></canvas>
+    </section>
+
+    <section class="glass card-padding">
+        <h3 class="font-bold mb-3">📐 Indicadores para Iniciantes</h3>
+        <div class="grid-indicators">
+            <div class="indicator-card">
+                <div class="indicator-label">📈 Tendência</div>
+                <div class="indicator-value" id="trendSimple">--</div>
+                <div class="indicator-interpret" id="trendInterpret">---</div>
+            </div>
+            <div class="indicator-card">
+                <div class="indicator-label">⚠️ Risco</div>
+                <div class="indicator-value" id="riskLevel">--</div>
+                <div class="indicator-interpret" id="riskInterpret">---</div>
+            </div>
+            <div class="indicator-card">
+                <div class="indicator-label">🎯 Momento</div>
+                <div class="indicator-value" id="entryRecommend">--</div>
+                <div class="indicator-interpret" id="entryInterpret">---</div>
+            </div>
+            <div class="indicator-card">
+                <div class="indicator-label">🛡️ Stop Sugerido</div>
+                <div class="indicator-value" id="stopLoss">--</div>
+                <div class="indicator-interpret">Proteção do patrimônio</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="glass card-padding">
+        <h3 class="font-bold mb-3">📊 Indicadores Técnicos</h3>
+        <div class="space-y-2 text-sm">
+            <div class="indicators-row"><span>📉 RSI (Força Relativa)</span><span id="rsi" class="font-mono font-bold">--</span></div>
+            <div class="indicators-row"><span>📈 Média Móvel (5 dias)</span><span id="movingAvg" class="font-mono font-bold">R$ --</span></div>
+            <div class="indicators-row"><span>⚡ Volatilidade</span><span id="volatility" class="font-mono font-bold">--%</span></div>
+            <div class="indicators-row"><span>🎯 Suporte / Resistência</span><span id="supRes" class="font-mono">-- / --</span></div>
+        </div>
+    </section>
+    
+    <footer>🐄 "Vacas Leiteiras" são ações que pagam bons dividendos consistentemente · Ideal para renda passiva</footer>
+</div>
+
+<script>
+    // ============================================================
+    // DATABASE DE AÇÕES VACAS LEITEIRAS (DY alto e consistente)
+    // ============================================================
+    const stockDatabase = [
+        { ticker: "TAEE11", name: "Taesa Unit", basePrice: 32.40, dividendYield: 11.5, payoutPerYear: 4, payments: "R$ 0.92 | R$ 0.88 | R$ 0.95 | R$ 0.91", rank: "🥇 Campeã de Dividendos", sector: "Energia" },
+        { ticker: "BBAS3", name: "Banco do Brasil ON", basePrice: 26.75, dividendYield: 10.1, payoutPerYear: 4, payments: "R$ 0.68 | R$ 0.65 | R$ 0.70 | R$ 0.67", rank: "🥇 Estatal Leiteira", sector: "Banco" },
+        { ticker: "CMIG4", name: "Cemig PN", basePrice: 10.15, dividendYield: 9.8, payoutPerYear: 4, payments: "R$ 0.25 | R$ 0.24 | R$ 0.26 | R$ 0.24", rank: "🥈 Energia Sólida", sector: "Energia" },
+        { ticker: "BBDC4", name: "Bradesco PN", basePrice: 13.40, dividendYield: 9.5, payoutPerYear: 4, payments: "R$ 0.32 | R$ 0.30 | R$ 0.33 | R$ 0.31", rank: "🥈 Bancão Pagador", sector: "Banco" },
+        { ticker: "ITUB4", name: "Itaú Unibanco PN", basePrice: 32.85, dividendYield: 8.2, payoutPerYear: 4, payments: "R$ 0.67 | R$ 0.65 | R$ 0.69 | R$ 0.66", rank: "🥉 Rei dos Bancos", sector: "Banco" },
+        { ticker: "CPLE6", name: "Copel PN", basePrice: 8.25, dividendYield: 7.2, payoutPerYear: 4, payments: "R$ 0.15 | R$ 0.14 | R$ 0.16 | R$ 0.15", rank: "🥉 Energia Estável", sector: "Energia" },
+        { ticker: "PSSA3", name: "Porto Seguro ON", basePrice: 31.20, dividendYield: 6.5, payoutPerYear: 3, payments: "R$ 0.68 | R$ 0.65 | R$ 0.70", rank: "Seguro de Qualidade", sector: "Seguros" },
+        { ticker: "EGIE3", name: "Engie ON", basePrice: 40.90, dividendYield: 5.8, payoutPerYear: 4, payments: "R$ 0.59 | R$ 0.57 | R$ 0.61 | R$ 0.58", rank: "Energia Confiável", sector: "Energia" },
+        { ticker: "SANB11", name: "Santander Unit", basePrice: 27.90, dividendYield: 7.8, payoutPerYear: 4, payments: "R$ 0.54 | R$ 0.52 | R$ 0.56 | R$ 0.53", rank: "Internacional", sector: "Banco" },
+        { ticker: "SBSP3", name: "Sabesp ON", basePrice: 70.15, dividendYield: 4.5, payoutPerYear: 3, payments: "R$ 1.05 | R$ 1.00 | R$ 1.10", rank: "Saneamento Sólido", sector: "Saneamento" },
+        { ticker: "KLBN11", name: "Klabin Unit", basePrice: 18.45, dividendYield: 5.1, payoutPerYear: 4, payments: "R$ 0.24 | R$ 0.23 | R$ 0.25 | R$ 0.23", rank: "Papel & Lucro", sector: "Papel" }
+    ];
+
+    let stockChart = null;
+
+    function getStockInfo(ticker) {
+        return stockDatabase.find(s => s.ticker === ticker) || stockDatabase[0];
+    }
+
+    function generateMockData(basePrice) {
+        let prices = [];
+        let current = basePrice;
+        // Baixa volatilidade para vacas leiteiras
+        for (let i = 0; i < 12; i++) {
+            let change = (Math.random() - 0.48) * 0.025;
+            current = current * (1 + change);
+            if (current < 1) current = 1 + Math.random() * 2;
+            prices.push(Number(current.toFixed(2)));
+        }
+        return prices;
+    }
+
+    function calcMovingAverage(prices) {
+        let sum = 0;
+        for(let i = prices.length - 5; i < prices.length; i++) sum += prices[i];
+        return (sum / 5).toFixed(2);
+    }
+
+    function computeRSI(prices) {
+        let changes = [];
+        for (let i = prices.length - 7; i < prices.length; i++) {
+            if (i <= 0) continue;
+            changes.push(prices[i] - prices[i-1]);
+        }
+        if (changes.length < 3) return 50;
+        let avgGain = 0, avgLoss = 0;
+        for (let diff of changes) {
+            if (diff >= 0) avgGain += diff;
+            else avgLoss += Math.abs(diff);
+        }
+        avgGain /= changes.length;
+        avgLoss /= changes.length;
+        if (avgLoss === 0) return 75;
+        let rs = avgGain / avgLoss;
+        return Math.min(85, Math.max(15, Math.round(100 - (100 / (1 + rs)))));
+    }
+
+    function computeVolatility(prices) {
+        let returns = [];
+        for (let i = 1; i < prices.length; i++) {
+            returns.push((prices[i] - prices[i-1]) / prices[i-1]);
+        }
+        let mean = returns.reduce((a,b) => a+b, 0) / returns.length;
+        let variance = returns.map(r => Math.pow(r - mean, 2)).reduce((a,b) => a+b,0) / returns.length;
+        let std = Math.sqrt(variance);
+        let annualized = std * Math.sqrt(252) * 100;
+        return Math.min(20, Math.max(3, annualized.toFixed(1)));
+    }
+
+    function simulateMonthlyIncome() {
+        const ticker = document.getElementById('stockSymbol').value;
+        const stockInfo = getStockInfo(ticker);
+        const investAmount = parseFloat(document.getElementById('investAmount').value);
+        const currentPrice = parseFloat(document.getElementById('currentPrice').innerText.replace('R$ ', '').replace(',', '.'));
+        
+        if (isNaN(investAmount) || investAmount <= 0) {
+            document.getElementById('monthlyIncome').innerHTML = 'R$ --';
+            document.getElementById('yearlyIncome').innerHTML = '--';
+            return;
+        }
+        
+        const shares = investAmount / currentPrice;
+        const yearlyDividendPerShare = (stockInfo.dividendYield / 100) * currentPrice;
+        const yearlyTotal = shares * yearlyDividendPerShare;
+        const monthlyTotal = yearlyTotal / 12;
+        
+        document.getElementById('monthlyIncome').innerHTML = `R$ ${monthlyTotal.toFixed(2)}`;
+        document.getElementById('yearlyIncome').innerHTML = `R$ ${yearlyTotal.toFixed(2)}`;
+    }
+
+    function analyzeStock() {
+        const ticker = document.getElementById('stockSymbol').value;
+        const stockInfo = getStockInfo(ticker);
+        
+        let prices = generateMockData(stockInfo.basePrice);
+        const currentPrice = prices[prices.length-1];
+        const movingAvg = calcMovingAverage(prices);
+        const rsiValue = computeRSI(prices);
+        const volatility = computeVolatility(prices);
+        const support = (currentPrice * 0.97).toFixed(2);
+        const resistance = (currentPrice * 1.04).toFixed(2);
+        
+        // Indicadores para iniciantes
+        let trendSimple = '';
+        let trendClass = '';
+        let trendInterpret = '';
+        if (currentPrice > parseFloat(movingAvg) * 1.01) {
+            trendSimple = '📈 Subindo';
+            trendClass = 'trend-up';
+            trendInterpret = 'Momento positivo, mas foco no dividendo';
+        } else if (currentPrice < parseFloat(movingAvg) * 0.99) {
+            trendSimple = '📉 Correção';
+            trendClass = 'trend-down';
+            trendInterpret = 'Preço mais baixo, pode ser boa entrada';
+        } else {
+            trendSimple = '➡️ Lateral';
+            trendClass = 'trend-neutral';
+            trendInterpret = 'Preço estável, ideal para dividendos';
+        }
+        
+        // Risco (vaca leiteira geralmente tem risco baixo)
+        let riskLevel = '';
+        let riskClass = '';
+        let riskInterpret = '';
+        if (volatility < 10) {
+            riskLevel = '🟢 Muito Baixo';
+            riskClass = 'risk-baixo';
+            riskInterpret = 'Ideal para renda passiva';
+        } else if (volatility < 16) {
+            riskLevel = '🟡 Baixo';
+            riskClass = 'risk-medio';
+            riskInterpret = 'Risco controlado';
+        } else {
+            riskLevel = '🟠 Moderado';
+            riskClass = 'risk-alto';
+            riskInterpret = 'Ainda seguro para longo prazo';
+        }
+        
+        // Momento de entrada para dividendos
+        let entryRecommend = '';
+        let entryInterpret = '';
+        if (currentPrice < parseFloat(movingAvg) * 0.98) {
+            entryRecommend = '✅ Preço Bom';
+            entryInterpret = 'Ação descontada, ótimo para acumular';
+        } else if (rsiValue < 35) {
+            entryRecommend = '📉 Momento OK';
+            entryInterpret = 'RSI baixo, preço atrativo';
+        } else if (rsiValue > 70) {
+            entryRecommend = '⏳ Espere';
+            entryInterpret = 'Preço mais alto, aguarde correção';
+        } else {
+            entryRecommend = '💰 Foco DY';
+            entryInterpret = 'Preço justo, bom para dividendos';
+        }
+        
+        let stopLoss = `R$ ${(currentPrice * 0.92).toFixed(2)}`;
+        
+        // Probabilidade (menor ênfase pois vaca leiteira foco é dividendo)
+        let probability = 45 + Math.floor(Math.random() * 20);
+        probability = Math.min(75, Math.max(30, probability));
+        
+        // Sinal (focado em manter para dividendos)
+        let signalText = 'MANTER';
+        let signalClass = 'signal-hold';
+        let recommendationMsg = `🐄 Vaca Leiteira com DY de ${stockInfo.dividendYield}% ao ano. Foco em dividendos, não em valorização.`;
+        
+        if (currentPrice < parseFloat(movingAvg) * 0.95 && rsiValue < 35) {
+            signalText = '🐄 ACUMULAR';
+            signalClass = 'signal-buy';
+            recommendationMsg = `Ótimo momento para comprar mais! Preço descontado e DY alto de ${stockInfo.dividendYield}%.`;
+        } else if (currentPrice > parseFloat(movingAvg) * 1.05 && rsiValue > 70) {
+            signalText = 'AGUARDAR';
+            signalClass = 'signal-sell';
+            recommendationMsg = `Preço um pouco alto. Espere correção para comprar mais.`;
+        }
+        
+        // Atualizar DOM
+        document.getElementById('currentPrice').innerHTML = `R$ ${currentPrice.toFixed(2)}`;
+        document.getElementById('upProbability').innerHTML = `${probability}%`;
+        document.getElementById('rsi').innerHTML = rsiValue;
+        document.getElementById('movingAvg').innerHTML = `R$ ${movingAvg}`;
+        document.getElementById('volatility').innerHTML = `${volatility}%`;
+        document.getElementById('supRes').innerHTML = `${support} / ${resistance}`;
+        
+        // Dados da Vaca Leiteira
+        document.getElementById('dividendYield').innerHTML = `${stockInfo.dividendYield}%`;
+        document.getElementById('payoutPerYear').innerHTML = `${stockInfo.payoutPerYear}x`;
+        document.getElementById('paymentHistory').innerHTML = stockInfo.payments;
+        document.getElementById('cowRank').innerHTML = stockInfo.rank;
+        
+        // Indicadores iniciantes
+        document.getElementById('trendSimple').innerHTML = trendSimple;
+        document.getElementById('trendSimple').className = `indicator-value ${trendClass}`;
+        document.getElementById('trendInterpret').innerHTML = trendInterpret;
+        
+        document.getElementById('riskLevel').innerHTML = riskLevel;
+        document.getElementById('riskLevel').className = `indicator-value ${riskClass}`;
+        document.getElementById('riskInterpret').innerHTML = riskInterpret;
+        
+        document.getElementById('entryRecommend').innerHTML = entryRecommend;
+        document.getElementById('entryInterpret').innerHTML = entryInterpret;
+        
+        document.getElementById('stopLoss').innerHTML = stopLoss;
+        
+        document.getElementById('signal').innerHTML = signalText;
+        document.getElementById('signal').className = `text-3xl font-bold ${signalClass}`;
+        document.getElementById('recommendation').innerHTML = recommendationMsg;
+        
+        // Simular automaticamente
+        setTimeout(() => simulateMonthlyIncome(), 50);
+        
+        // Gráfico
+        const labels = ['T-11','T-10','T-9','T-8','T-7','T-6','T-5','T-4','T-3','T-2','T-1','Hoje'];
+        
+        if (stockChart) {
+            stockChart.data.datasets[0].data = prices;
+            stockChart.data.datasets[0].label = `${ticker} · ${stockInfo.name} (DY ${stockInfo.dividendYield}%)`;
+            stockChart.update();
+        } else {
+            const ctx = document.getElementById('stockChart').getContext('2d');
+            stockChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: `${ticker} · ${stockInfo.name} (DY ${stockInfo.dividendYield}%)`,
+                        data: prices,
+                        borderColor: '#f59e0b',
+                        backgroundColor: 'rgba(245,158,11,0.05)',
+                        borderWidth: 3,
+                        pointRadius: 3,
+                        pointBackgroundColor: '#f59e0b',
+                        tension: 0.2,
+                        fill: true,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 10 } } } },
+                    scales: { 
+                        y: { grid: { color: 'rgba(255,255,255,0.07)' }, ticks: { color: '#e2e8f0' } },
+                        x: { ticks: { color: '#94a3b8', maxRotation: 25 } }
+                    }
+                }
+            });
+        }
+    }
+
+    function populateStockSelect() {
+        const select = document.getElementById('stockSymbol');
+        select.innerHTML = '';
+        
+        const sorted = [...stockDatabase].sort((a,b) => b.dividendYield - a.dividendYield);
+        
+        sorted.forEach(stock => {
+            let option = document.createElement('option');
+            option.value = stock.ticker;
+            let text = `${stock.ticker} - ${stock.name}  🥛 DY ${stock.dividendYield}%`;
+            option.textContent = text;
+            select.appendChild(option);
+        });
+        
+        analyzeStock();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        populateStockSelect();
+        
+        const ctx = document.getElementById('stockChart').getContext('2d');
+        stockChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: ['T-11','T-10','T-9','T-8','T-7','T-6','T-5','T-4','T-3','T-2','T-1','Hoje'],
+                datasets: [{ label: 'Carregando...', data: [30,30.5,30.2,30.8,31,30.7,31.2,31.5,31.3,31.6,31.8,31.5], borderColor: '#f59e0b', borderWidth: 3, pointRadius: 3, pointBackgroundColor: '#f59e0b', tension: 0.2, fill: true }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                plugins: { legend: { labels: { color: '#cbd5e1' } } },
+                scales: { y: { grid: { color: 'rgba(255,255,255,0.07)' }, ticks: { color: '#e2e8f0' } }, x: { ticks: { color: '#94a3b8' } } }
+            }
+        });
+        setTimeout(() => analyzeStock(), 100);
+    });
+</script>
+</body>
+</html>
